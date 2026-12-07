@@ -1,14 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace AxiGitAPI.Models
+namespace AxiGitAPI.DTOs
 {
-    // Accepts only the known Manager Types (Product, ChangeRequest, Plugin),
+    // Accepts only the known Manager Types (ProductVersion, ChangeRequest, Plugin),
     // compared case-insensitively. Blank values are left to [Required].
+    // "Product" is the old name of ProductVersion and is still accepted.
     [AttributeUsage(AttributeTargets.Property)]
     public class KnownManagerTypeAttribute : ValidationAttribute
     {
         public static readonly string[] ManagerTypes =
         {
+            "ProductVersion",
             "Product",
             "ChangeRequest",
             "Plugin"

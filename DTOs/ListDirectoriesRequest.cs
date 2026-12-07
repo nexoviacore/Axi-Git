@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace AxiGitAPI.Models
+namespace AxiGitAPI.DTOs
 {
     // Invalid requests are rejected by [ApiController] model validation
     // with a 400 ValidationProblemDetails naming each offending field.

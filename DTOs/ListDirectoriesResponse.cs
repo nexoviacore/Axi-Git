@@ -1,4 +1,4 @@
-namespace AxiGitAPI.Models
+namespace AxiGitAPI.DTOs
 {
     public class ListDirectoriesResponse
     {

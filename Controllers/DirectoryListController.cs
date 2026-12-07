@@ -1,4 +1,4 @@
-using AxiGitAPI.Models;
+using AxiGitAPI.DTOs;
 using AxiGitAPI.Services;
 using Microsoft.AspNetCore.Mvc;
 

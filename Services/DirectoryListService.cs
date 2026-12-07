@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using AxiGitAPI.Models;
+using AxiGitAPI.DTOs;
 
 namespace AxiGitAPI.Services
 {

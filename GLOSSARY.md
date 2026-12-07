@@ -13,8 +13,8 @@ A GitHub repository under an Account that holds Directories of a single Manager 
 _Avoid_: Repo (in prose), Package registry
 
 **Manager Type**:
-The kind of deliverable a Repository holds: Product, ChangeRequest or Plugin.
-_Avoid_: Repository type, category
+The kind of deliverable a Repository holds: ProductVersion, ChangeRequest or Plugin.
+_Avoid_: Product (the former name of ProductVersion), Repository type, category
 
 **Directory**:
 One deliverable within a Repository, stored as a top-level folder on the main branch.
