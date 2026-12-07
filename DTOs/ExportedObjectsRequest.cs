@@ -26,7 +26,7 @@ namespace AxiGitAPI.DTOs
         [RegularExpression(@"^(?!\.{1,2}$)[^/\\]+$", ErrorMessage = "Directory must be a single folder name.")]
         public string Directory { get; set; } = string.Empty;
 
-        // Version folder (Latest, Version{N}); blank reads the file at the Directory's root.
+        // Version whose section is read (Latest, Version{N}); blank or Latest follows the file's "latest" key.
         [RegularExpression(@"^(?!\.{1,2}$)[^/\\]*$", ErrorMessage = "Version must be a single folder name.")]
         public string? Version { get; set; }
 

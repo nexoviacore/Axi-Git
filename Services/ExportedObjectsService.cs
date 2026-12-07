@@ -6,8 +6,12 @@ using AxiGitAPI.DTOs;
 
 namespace AxiGitAPI.Services
 {
-    // Reads a package's exportedobjects.json ({"tstruct": "ItemMast (itema),...", "iview": "..."})
-    // from <directory>/<version>/ (or <directory>/ when there is no version) and lists its structures.
+    // Reads a product's <directory>/exportedobjects.json and lists the structures of one version:
+    //   { "latest": "version2",
+    //     "version1": { "tstruct": "ItemMast (itema),...", "iview": "..." },
+    //     "version2": { ... } }
+    // "Latest" (or no version) is the section the "latest" key names. A file with "tstruct" / "iview"
+    // at the top (a plugin without versions) is used as it is.
     // Authenticates with the PAT sent in the request, like DirectoryListService.
     public class ExportedObjectsService
     {
@@ -41,9 +45,7 @@ namespace AxiGitAPI.Services
             string version = (request.Version ?? string.Empty).Trim();
             string gitRef = string.IsNullOrWhiteSpace(request.CommitSha) ? DefaultRef : request.CommitSha.Trim();
 
-            string filePath = version.Length == 0
-                ? $"{Uri.EscapeDataString(directory)}/{FileName}"
-                : $"{Uri.EscapeDataString(directory)}/{Uri.EscapeDataString(version)}/{FileName}";
+            string filePath = $"{Uri.EscapeDataString(directory)}/{FileName}";
 
             string url =
                 $"repos/{Uri.EscapeDataString(account)}/{Uri.EscapeDataString(repo)}/contents/{filePath}" +
@@ -94,18 +96,26 @@ namespace AxiGitAPI.Services
 
             string json = await gitHubResponse.Content.ReadAsStringAsync(cancellationToken);
 
-            response.Found = true;
-            ParseInto(json, response);
+            response.Found = ParseInto(json, version, response);
 
-            _logger.LogInformation(
-                "{FileName} in '{Account}/{Repository}' at {Path} lists {TstructCount} tstructs and {IviewCount} iviews.",
-                FileName, account, repo, filePath, response.Tstructs.Count, response.Iviews.Count);
+            if (response.Found)
+            {
+                _logger.LogInformation(
+                    "{FileName} in '{Account}/{Repository}' at {Path} lists {TstructCount} tstructs and {IviewCount} iviews for '{Version}'.",
+                    FileName, account, repo, filePath, response.Tstructs.Count, response.Iviews.Count, version);
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "{FileName} in '{Account}/{Repository}' at {Path} has no section for version '{Version}'.",
+                    FileName, account, repo, filePath, version);
+            }
 
             return response;
         }
 
-        // Keys are matched case-insensitively; a value may be the comma list or an array of items.
-        private static void ParseInto(string json, ExportedObjectsResponse response)
+        // Fills the lists from the version's section; false when the file has no section for it.
+        private static bool ParseInto(string json, string version, ExportedObjectsResponse response)
         {
             JsonDocument document;
 
@@ -123,34 +133,91 @@ namespace AxiGitAPI.Services
                 if (document.RootElement.ValueKind != JsonValueKind.Object)
                     throw new ExportedObjectsInvalidException();
 
-                foreach (JsonProperty property in document.RootElement.EnumerateObject())
+                JsonElement? section = SelectSection(document.RootElement, version);
+
+                if (section == null)
+                    return false;
+
+                ReadSection(section.Value, response);
+
+                return true;
+            }
+        }
+
+        // The structures of a version: the file itself when it has "tstruct" / "iview" at the top,
+        // else the version's key (case-insensitive); "Latest" or no version follows the "latest" key,
+        // which names a version or is a section itself.
+        private static JsonElement? SelectSection(JsonElement root, string version)
+        {
+            if (TryGetProperty(root, "tstruct", out _) || TryGetProperty(root, "iview", out _))
+                return root;
+
+            string wanted = version;
+
+            if (wanted.Length == 0 || wanted.Equals("latest", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryGetProperty(root, "latest", out JsonElement latest))
+                    return null;
+
+                if (latest.ValueKind == JsonValueKind.Object)
+                    return latest;
+
+                if (latest.ValueKind != JsonValueKind.String)
+                    return null;
+
+                wanted = (latest.GetString() ?? string.Empty).Trim();
+            }
+
+            return TryGetProperty(root, wanted, out JsonElement section) && section.ValueKind == JsonValueKind.Object
+                ? section
+                : null;
+        }
+
+        private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
                 {
-                    List<ExportedObject>? target =
-                        property.Name.Equals("tstruct", StringComparison.OrdinalIgnoreCase) ? response.Tstructs :
-                        property.Name.Equals("iview", StringComparison.OrdinalIgnoreCase) ? response.Iviews :
-                        null;
+                    value = property.Value;
+                    return true;
+                }
+            }
 
-                    if (target == null)
-                        continue;
+            value = default;
+            return false;
+        }
 
-                    IEnumerable<string> items = property.Value.ValueKind switch
+        // Keys are matched case-insensitively; a value may be the comma list or an array of items.
+        private static void ReadSection(JsonElement section, ExportedObjectsResponse response)
+        {
+            foreach (JsonProperty property in section.EnumerateObject())
+            {
+                List<ExportedObject>? target =
+                    property.Name.Equals("tstruct", StringComparison.OrdinalIgnoreCase) ? response.Tstructs :
+                    property.Name.Equals("iview", StringComparison.OrdinalIgnoreCase) ? response.Iviews :
+                    null;
+
+                if (target == null)
+                    continue;
+
+                IEnumerable<string> items = property.Value.ValueKind switch
+                {
+                    JsonValueKind.String => (property.Value.GetString() ?? string.Empty).Split(','),
+                    JsonValueKind.Array => property.Value.EnumerateArray()
+                        .Where(e => e.ValueKind == JsonValueKind.String)
+                        .Select(e => e.GetString() ?? string.Empty),
+                    _ => Enumerable.Empty<string>()
+                };
+
+                foreach (string item in items)
+                {
+                    ExportedObject? parsed = ParseItem(item);
+
+                    if (parsed != null &&
+                        !target.Any(o => o.Name.Equals(parsed.Name, StringComparison.OrdinalIgnoreCase)))
                     {
-                        JsonValueKind.String => (property.Value.GetString() ?? string.Empty).Split(','),
-                        JsonValueKind.Array => property.Value.EnumerateArray()
-                            .Where(e => e.ValueKind == JsonValueKind.String)
-                            .Select(e => e.GetString() ?? string.Empty),
-                        _ => Enumerable.Empty<string>()
-                    };
-
-                    foreach (string item in items)
-                    {
-                        ExportedObject? parsed = ParseItem(item);
-
-                        if (parsed != null &&
-                            !target.Any(o => o.Name.Equals(parsed.Name, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            target.Add(parsed);
-                        }
+                        target.Add(parsed);
                     }
                 }
             }

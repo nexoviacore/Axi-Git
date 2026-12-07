@@ -20,9 +20,10 @@ namespace AxiGitAPI.Controllers
         /// Lists the TStructs and IViews in a package's exportedobjects.json.
         /// </summary>
         /// <remarks>
-        /// Reads &lt;directory&gt;/&lt;version&gt;/exportedobjects.json, or &lt;directory&gt;/exportedobjects.json
-        /// when no version is sent, at commitSha (or main). Each "Caption (name)" item becomes { caption, name }.
-        /// A package without the file returns 200 with found = false and empty lists.
+        /// Reads &lt;directory&gt;/exportedobjects.json at commitSha (or main) and returns the section of the
+        /// requested version; "Latest" or no version follows the file's "latest" key. A file with "tstruct" /
+        /// "iview" at the top is used as it is. Each "Caption (name)" item becomes { caption, name }.
+        /// No file, or no section for the version, returns 200 with found = false and empty lists.
         /// The GitHub PAT is sent in the request as "token" and is used only for this request's GitHub calls.
         /// </remarks>
         /// <param name="request">The Account, Repository, Manager Type, GitHub PAT, Directory and Version.</param>
