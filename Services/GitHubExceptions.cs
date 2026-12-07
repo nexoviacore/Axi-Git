@@ -23,6 +23,15 @@ namespace AxiGitAPI.Services
         }
     }
 
+    // The package's exportedobjects.json is not a JSON object.
+    public class ExportedObjectsInvalidException : Exception
+    {
+        public ExportedObjectsInvalidException()
+            : base("exportedobjects.json in the package is not valid JSON. Expected {\"tstruct\": \"...\", \"iview\": \"...\"}.")
+        {
+        }
+    }
+
     // GitHub failed or could not be reached.
     public class GitHubApiException : Exception
     {

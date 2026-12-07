@@ -39,6 +39,11 @@ namespace AxiGitAPI.Infrastructure
                     "GitHub rejected the PAT.",
                     exception.Message),
 
+                ExportedObjectsInvalidException => (
+                    StatusCodes.Status422UnprocessableEntity,
+                    "Invalid exportedobjects.json.",
+                    exception.Message),
+
                 GitHubApiException => (
                     StatusCodes.Status502BadGateway,
                     "GitHub request failed.",

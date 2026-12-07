@@ -56,6 +56,8 @@ builder.Services.AddHttpClient(
 
 builder.Services.AddScoped<DirectoryListService>();
 
+builder.Services.AddScoped<ExportedObjectsService>();
+
 // Unhandled exceptions become ProblemDetails responses (see GlobalExceptionHandler).
 builder.Services.AddProblemDetails();
 
